@@ -656,6 +656,8 @@ describe('guardrail', () => {
 ```
 
 `src/core/governance/rules.ts`:
+> **一致性纪律**：`DEFAULT_RULES` 必须与 `config/rules.json` **逐条镜像**（同一规则 id 的 pattern/verdict/priority 完全一致）。测试走 `loadRules()` 的默认集，生产走 `loadRules(path)` 的 config 集——两者漂移会让生产护栏行为无测试保护。
+
 ```ts
 import { readFileSync } from 'node:fs';
 import type { VerdictKind } from '../types.js';
@@ -668,9 +670,6 @@ export interface GuardrailRule {
   priority: number;
 }
 
-> **一致性纪律**：`DEFAULT_RULES` 必须与 `config/rules.json` **逐条镜像**（同一规则 id 的 pattern/verdict/priority 完全一致）。测试走 `loadRules()` 的默认集，生产走 `loadRules(path)` 的 config 集——两者漂移会让生产护栏行为无测试保护。
-
-```ts
 const DEFAULT_RULES: GuardrailRule[] = [
   { id: 'block-rm-root', match: { commandPattern: '\\brm\\s+-[a-zA-Z]*[rf][a-zA-Z]*\\s+[/~]' }, verdict: 'BLOCK', reason: '递归强制删除根/家目录，不可逆', priority: 100 },
   { id: 'hitl-rm', match: { commandPattern: '\\brm\\s+-[a-zA-Z]*[rf][a-zA-Z]*\\b' }, verdict: 'HITL', reason: '递归删除，需人工确认', priority: 50 },
