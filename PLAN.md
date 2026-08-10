@@ -1110,7 +1110,7 @@ import { ProjectMemory } from '../../src/core/memory/project-memory.js';
 import type { ChatMessage } from '../../src/core/types.js';
 
 describe('session-store', () => {
-  it('超出预算裁剪最早的非 system 消息', () => {
+  it('超出预算按最近优先裁剪（保留最近，裁最早）', () => {
     const msgs: ChatMessage[] = [
       { role: 'system', content: 'SYS' },
       { role: 'user', content: 'u'.repeat(500) },
@@ -1119,7 +1119,9 @@ describe('session-store', () => {
     ];
     const out = buildContext(msgs, 1200);
     expect(out[0].role).toBe('system');
-    expect(out.some((m) => m.role === 'tool')).toBe(false); // 最早被裁
+    expect(out.some((m) => m.role === 'user')).toBe(false);  // 最早被裁
+    expect(out.some((m) => m.role === 'assistant')).toBe(true);
+    expect(out.some((m) => m.role === 'tool')).toBe(true);   // 最近保留
   });
 });
 
@@ -1150,16 +1152,19 @@ describe('ProjectMemory', () => {
 - [ ] **Step 3: 最小实现**
 
 `src/core/memory/session-store.ts`:
+> **语义对齐 SPEC §3.5**：上下文裁剪必须**最近优先**——保留最新的非 system 消息，裁掉最早的。agent 循环每步都要最新工具反馈来续接，裁最新会让 agent"失忆"。
+
 ```ts
 import type { ChatMessage } from '../types.js';
 
 export function buildContext(messages: ChatMessage[], budgetBytes: number): ChatMessage[] {
   const system = messages.filter((m) => m.role === 'system');
-  let rest = messages.filter((m) => m.role !== 'system');
+  const rest = messages.filter((m) => m.role !== 'system');
   let total = system.reduce((n, m) => n + m.content.length, 0);
   const keep: ChatMessage[] = [];
-  for (const m of rest) {
-    if (total + m.content.length <= budgetBytes) { keep.push(m); total += m.content.length; }
+  // 最近优先：从最新往回塞入，直到预算用尽
+  for (let i = rest.length - 1; i >= 0; i--) {
+    if (total + rest[i].content.length <= budgetBytes) { keep.unshift(rest[i]); total += rest[i].content.length; }
     else break;
   }
   return [...system, ...keep];
