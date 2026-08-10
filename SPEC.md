@@ -48,8 +48,8 @@ Steward 用一个**自研 harness 内核**回答这个问题：把 `Agent = LLM 
 ### 3.1 主循环与决策（agent-loop）
 
 - **输入**：用户任务（自然语言）+ `AgentState`（会话消息、workdir、配置、记忆）。
-- **行为**：纯函数 `step(state) → nextState`，单步包含：组织上下文 → 调 LLM → 解析 JSON 动作 → 过治理闸门 → 分发执行 → 回灌反馈 → 停机判断。`step` 不产生副作用，副作用全部收敛到工具分发层。
-- **输出**：`nextState`（含新增消息、执行结果、Verdict 记录、停机标志）。
+- **行为**：`async step(state) → Promise<nextState>`，单步包含：组织上下文 → 调 LLM → 解析 JSON 动作 → 过治理闸门 → 分发执行 → 回灌反馈 → 停机判断。`step` 不产生副作用，副作用全部收敛到工具分发层；在 mock LLM 下确定性可测。
+- **输出**：`Promise<nextState>`（含新增消息、执行结果、Verdict 记录、停机标志）。
 - **边界**：`maxSteps` 上限（默认 50）；LLM 返回不可解析内容时按"重试一次→报错停机"处理；LLM 可替换（mock / 真实 DeepSeek）。
 - **错误处理**：LLM 调用失败 / 超时 → 记为失败反馈回灌，不崩溃；连续 N 次失败触发停机。
 
