@@ -1921,6 +1921,21 @@ function readBody(req: IncomingMessage): Promise<string> {
 }
 ```
 
+`src/server/entry.ts`（独立启动入口，供 CLI 与 Docker 复用）:
+```ts
+import { StewardServer } from './webui.js';
+import { ApprovalStore } from '../core/governance/approval-store.js';
+import { loadConfig } from '../core/config/config.js';
+import { SecureStore } from '../core/credentials/secure-store.js';
+import { resolve } from 'node:path';
+
+const cfg = loadConfig();
+const approvals = new ApprovalStore();
+const port = Number(process.env.PORT ?? 3000);
+const server = await new StewardServer({ approvals, config: cfg }).start(port);
+console.log(`Steward console 已启动: ${server.url}`);
+```
+
 `src/server/static/index.html`（原生控制台骨架，SSE 在 app.js）:
 ```html
 <!doctype html><html lang="zh"><head><meta charset="utf-8"><title>Steward Console</title><link rel="stylesheet" href="/style.css"></head>
@@ -2010,7 +2025,7 @@ COPY --from=build /app/package.json /app/package.json
 USER steward
 EXPOSE 3000
 ENV NODE_ENV=production
-CMD ["node", "/app/dist/server/webui.js"]
+CMD ["node", "/app/dist/server/entry.js"]
 ```
 `.dockerignore`:
 ```
