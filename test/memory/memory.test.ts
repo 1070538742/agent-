@@ -7,7 +7,7 @@ import { ProjectMemory } from '../../src/core/memory/project-memory.js';
 import type { ChatMessage } from '../../src/core/types.js';
 
 describe('session-store', () => {
-  it('超出预算裁剪最早的非 system 消息', () => {
+  it('超出预算按最近优先裁剪（保留最近，裁最早）', () => {
     const msgs: ChatMessage[] = [
       { role: 'system', content: 'SYS' },
       { role: 'user', content: 'u'.repeat(500) },
@@ -16,7 +16,9 @@ describe('session-store', () => {
     ];
     const out = buildContext(msgs, 1200);
     expect(out[0].role).toBe('system');
-    expect(out.some((m) => m.role === 'tool')).toBe(false); // 最早被裁
+    expect(out.some((m) => m.role === 'user')).toBe(false);  // 最早被裁
+    expect(out.some((m) => m.role === 'assistant')).toBe(true);
+    expect(out.some((m) => m.role === 'tool')).toBe(true);   // 最近保留
   });
 });
 
