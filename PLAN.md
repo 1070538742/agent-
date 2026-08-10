@@ -1668,18 +1668,32 @@ export class SecureStore {
 ```
 
 `src/core/credentials/cli-prompts.ts`:
+> **SPEC §3.1/§7.1 要求隐藏输入**（master password 与 API key 不得回显）。用 raw mode 关闭回显并逐字符收集；Enter 结束、Ctrl-C 退出、退格删除。
+
 ```ts
 import { createInterface } from 'node:readline';
 
 export async function promptHidden(question: string): Promise<string> {
   const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
   return new Promise((resolve) => {
-    rl.question(question, (answer) => { rl.close(); resolve(answer); });
-    // 隐藏输入：默认 terminal 下 `rl.question` 会回显。生产可用 raw mode 关闭回显；
-    // 本最小实现为测试/非交互兼容。
+    process.stdout.write(question);
+    let input = '';
+    const stdin = process.stdin;
+    const cleanup = () => { stdin.setRawMode?.(false); stdin.off('data', onData); rl.close(); };
+    const onData = (chunk: Buffer): void => {
+      for (const ch of chunk.toString('utf8')) {
+        if (ch === '\r' || ch === '\n') { process.stdout.write('\n'); cleanup(); resolve(input); return; }
+        if (ch === '') { cleanup(); process.exit(130); }
+        if (ch === '') { input = input.slice(0, -1); continue; }
+        input += ch;
+      }
+    };
+    stdin.setRawMode?.(true);
+    stdin.on('data', onData);
   });
 }
 ```
+> 注：raw mode 在非 TTY（如 CI/管道）不可用——`setRawMode` 用 `?.` 安全降级；非交互场景由调用方（CLI）负责用其它来源提供 key。
 
 - [ ] **Step 4: 跑测试确认通过**
 运行：`npx vitest run test/credentials/secure-store.test.ts`
