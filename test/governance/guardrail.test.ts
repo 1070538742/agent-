@@ -30,4 +30,16 @@ describe('guardrail', () => {
     const a: Action = { id: '6', type: 'read_file', params: { path: 'src/a.ts' } };
     expect(guardrail(a, loadRules(), scope).kind).toBe('ALLOW');
   });
+  it('sudo 被硬拦截 BLOCK', () => {
+    const a: Action = { id: '7', type: 'exec_shell', params: { command: 'sudo apt install git' } };
+    expect(guardrail(a, loadRules(), scope).kind).toBe('BLOCK');
+  });
+  it('npm install 需要人工审批 HITL', () => {
+    const a: Action = { id: '8', type: 'exec_shell', params: { command: 'npm install lodash' } };
+    expect(guardrail(a, loadRules(), scope).kind).toBe('HITL');
+  });
+  it('kill 进程需要人工审批 HITL', () => {
+    const a: Action = { id: '9', type: 'exec_shell', params: { command: 'kill -9 1234' } };
+    expect(guardrail(a, loadRules(), scope).kind).toBe('HITL');
+  });
 });
