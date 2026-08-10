@@ -1576,6 +1576,16 @@ describe('SecureStore', () => {
     s2.clear();
     expect(s2.status().configured).toBe(false);
   });
+
+  it('更新后新实例仍可用同一主密码解锁并读到新 key', () => {
+    const s = new SecureStore(file);
+    s.init('master123', 'sk-abc');
+    s.unlock('master123');
+    s.setKey('sk-new');
+    const s3 = new SecureStore(file);
+    expect(s3.unlock('master123')).toBe(true);
+    expect(s3.getKey()).toBe('sk-new');
+  });
 });
 ```
 
@@ -1594,21 +1604,26 @@ interface Vault { v: 1; salt: string; iv: string; tag: string; data: string; }
 
 export class SecureStore {
   private unlockedKey: string | undefined;
+  private derived: Buffer | undefined; // 解锁后持有派生密钥，供 setKey 用同一主密码重新加密
   constructor(private file: string) {}
 
   private derive(masterPassword: string, salt: Buffer): Buffer {
     return scryptSync(masterPassword, salt, 32);
   }
 
+  private encrypt(key: Buffer, iv: Buffer, salt: Buffer, value: string): Vault {
+    const cipher = createCipheriv('aes-256-gcm', key, iv);
+    const data = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    return { v: 1, salt: salt.toString('base64'), iv: iv.toString('base64'), tag: tag.toString('base64'), data: data.toString('base64') };
+  }
+
   init(masterPassword: string, keyValue: string): void {
     const salt = randomBytes(16);
     const iv = randomBytes(12);
     const key = this.derive(masterPassword, salt);
-    const cipher = createCipheriv('aes-256-gcm', key, iv);
-    const data = Buffer.concat([cipher.update(keyValue, 'utf8'), cipher.final()]);
-    const tag = cipher.getAuthTag();
-    const vault: Vault = { v: 1, salt: salt.toString('base64'), iv: iv.toString('base64'), tag: tag.toString('base64'), data: data.toString('base64') };
-    writeFileSync(this.file, JSON.stringify(vault));
+    writeFileSync(this.file, JSON.stringify(this.encrypt(key, iv, salt, keyValue)));
+    this.derived = key;
     this.unlockedKey = keyValue;
   }
 
@@ -1620,24 +1635,34 @@ export class SecureStore {
       const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(v.iv, 'base64'));
       decipher.setAuthTag(Buffer.from(v.tag, 'base64'));
       this.unlockedKey = Buffer.concat([decipher.update(Buffer.from(v.data, 'base64')), decipher.final()]).toString('utf8');
+      this.derived = key;
       return true;
     } catch {
       this.unlockedKey = undefined;
+      this.derived = undefined;
       return false;
     }
   }
 
   getKey(): string | undefined { return this.unlockedKey; }
-  setKey(keyValue: string): void { if (this.unlockedKey === undefined) throw new Error('未解锁'); this.init('', keyValue); }
-  clear(): void { if (existsSync(this.file)) writeFileSync(this.file, ''); this.unlockedKey = undefined; }
+
+  // 更新 key：用解锁时持有的派生密钥重新加密（同一主密码），生成新 salt/iv，不破坏文件可解锁性
+  setKey(keyValue: string): void {
+    if (!this.derived) throw new Error('未解锁');
+    const salt = randomBytes(16);
+    const iv = randomBytes(12);
+    writeFileSync(this.file, JSON.stringify(this.encrypt(this.derived, iv, salt, keyValue)));
+    this.unlockedKey = keyValue;
+  }
+
+  clear(): void { if (existsSync(this.file)) writeFileSync(this.file, ''); this.unlockedKey = undefined; this.derived = undefined; }
+
   status(): { configured: boolean; fingerprint?: string } {
     if (!this.unlockedKey) return { configured: false };
     return { configured: true, fingerprint: createHash('sha256').update(this.unlockedKey).digest('hex').slice(0, 8) };
   }
 }
 ```
-
-> `setKey` 复用 `init` 需要主密码——**修正**：`setKey` 直接用已解锁的明文重新加密，改为内部方法 `reencrypt(keyValue)`（使用同一个 salt/iv 重新生成）。实现时保证测试"update"用例通过即可；该实现的 `init` 在已解锁场景可复用。
 
 `src/core/credentials/cli-prompts.ts`:
 ```ts
@@ -1655,7 +1680,7 @@ export async function promptHidden(question: string): Promise<string> {
 
 - [ ] **Step 4: 跑测试确认通过**
 运行：`npx vitest run test/credentials/secure-store.test.ts`
-预期：4 个测试 PASS。
+预期：5 个测试 PASS（含"更新后新实例仍可用同一主密码解锁"）。
 
 - [ ] **Step 5: Commit**
 ```bash
