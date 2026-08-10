@@ -44,11 +44,24 @@
   - step 包 try/catch + consecutiveFailures（N=3 停机）
 - **教训**：最终全分支评审补上了单任务评审看不到的"整体连贯性"问题——最典型的 #3（每模块都能跑、合起来 HITL 却不端到端），这类问题只能靠全分支评审发现。
 
+## 偏离记录（作业 §3.6 要求如实记录）
+
+- **`using-git-worktrees` 偏离 → 改用 feature 分支**：作业 §4.6.1 要求"每个独立功能/大模块开一个 **worktree**，对应一个 PR"。本项目改为**每模块一个 feature 分支 + `--no-ff` 合并回 main**（14 个 `feat/*` 分支 + `fix/final-review`）。
+  - **理由**：① 目标平台为 Windows + 中文路径，git worktree 的工作树切换易受路径/权限问题干扰；② 单用户顺序执行下，feature 分支已能完整呈现"每模块隔离开发→评审→合并"的 PR 工作流（每个模块的提交在 main 历史中经 `--no-ff` merge commit 清晰可辨）；③ SDD 技能本身不强制 worktree，分支是其等价替代。
+  - **代价**：未使用 worktree 的并行隔离体验；分支已全部推送到 njuhub，可在 GitLab 上按 MR 工作流查看。
+- **`test-driven-development` 技能未单独调用**：TDD 纪律内嵌于 PLAN 每个 task 的"失败测试→跑红→最小实现→跑绿→commit"步骤并由评审核查（82 个测试全部先写测试后实现）。属形式偏离，实质严格遵循。
+- **`finishing-a-development-branch` 尚未调用**：待推送/部署/REFLECTION 完成收尾。
+
 ## 人工干预记录
 
 - 用户在三个 plan-mandated 缺陷上做了决策：T5 规则集镜像（批准修 plan 补齐）、分支策略（T1-T2 上 main）、Git 平台（选 njuhub）。其余修复均在 SDD 流程内由 controller 裁决。
 - 凭据纪律自查（`53aba52` 前）：`grep sk-` 无真实凭据；仓库无 `credentials.enc`/`.env`。
+- 冒烟测试发现构建产物缺陷（tsc 不拷静态资源 + 静态服务 headers 崩进程），controller 直接修复（`5f3fa18`）。
+
+## 推送记录
+
+- 2026-08-10：main + 全部 feat 分支推送到 njuhub（`https://git.nju.edu.cn/251250205djl/agent`），main 与本地 `d1468b6` 一致；GitLab 已给出各分支创建 MR 的链接。
 
 ## 待办（T17）
 
-冷启动验证（需不同 agent）、SPEC_PROCESS.md、REFLECTION.md（本人撰写）、README 完善、WebUI 部署、推送 njuhub、CI 最终 pass。
+冷启动验证（需不同 agent）、REFLECTION.md（本人撰写）、WebUI 部署、CI 最终 pass。
