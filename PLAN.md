@@ -1926,7 +1926,7 @@ describe('WebUI server', () => {
 ```ts
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFileSync } from 'node:fs';
-import { join, extname } from 'node:path';
+import { join, extname, resolve, sep } from 'node:path';
 import type { ApprovalStore } from '../core/governance/approval-store.js';
 import type { HarnessConfig } from '../core/types.js';
 
@@ -1964,10 +1964,13 @@ export class StewardServer {
       if (method === 'POST' && url === '/api/tasks') { this.json(res, 200, { ok: true, task: 'accepted' }); return; }
       if (method === 'GET' && (url === '/' || url.endsWith('.html') || url.endsWith('.js') || url.endsWith('.css'))) {
         const file = url === '/' ? '/index.html' : url;
-        const path = join(import.meta.dirname, 'static', file);
+        const staticDir = join(import.meta.dirname, 'static');
+        // 防目录穿越：规范化后必须落在 static 目录内（WebUI 将部署到公网）
+        const resolved = resolve(staticDir, `.${file}`);
+        if (!resolved.startsWith(staticDir + sep)) { this.json(res, 403, { error: 'forbidden' }); return; }
         const mime = MIME[extname(file)] ?? 'text/plain';
         res.writeHead(200, { 'content-type': mime });
-        res.end(readFileSync(path));
+        res.end(readFileSync(resolved));
         return;
       }
       this.json(res, 404, { error: 'not found' });
