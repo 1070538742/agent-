@@ -12,6 +12,9 @@ describe('HITL transition', () => {
   it('PENDING→REJECTED', () => expect(transition(req(), 'reject').status).toBe('REJECTED'));
   it('PENDING→TIMEOUT', () => expect(transition(req(), 'timeout').status).toBe('TIMEOUT'));
   it('非 PENDING 不可迁移（返回原状）', () => expect(transition(req('APPROVED'), 'reject').status).toBe('APPROVED'));
+  it('未知事件返回原状，status 保持 PENDING（绝不写入 undefined）', () => {
+    expect(transition(req(), 'bogus' as 'approve').status).toBe('PENDING');
+  });
 });
 
 describe('ApprovalStore', () => {

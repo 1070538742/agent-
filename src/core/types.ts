@@ -77,6 +77,7 @@ export interface AgentState {
   halted: boolean;
   haltReason?: string;
   awaitingApproval?: string;
+  consecutiveFailures: number;
   history: StepRecord[];
 }
 
