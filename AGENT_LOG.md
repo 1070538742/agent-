@@ -72,6 +72,15 @@
   3. lockfile 的 npmmirror URL 在 Render 海外基础设施不可达 → 改为官方 npmjs.org + `.npmrc`。
   4. 国内网络访问 onrender.com 的 https 可能被 TLS 干扰（HTTP 可达、https 偶发失败）——判分环境若在国内需留意。
 
+## 冷启动验证（作业 §4.5，2026-08-10 完成）
+
+- 用**全新 subagent（Claude，同类型——偏离已如实标注）**在隔离目录 `%TEMP%/steward-coldstart` 中，仅凭 SPEC+PLAN+脚手架实现 T4+T5。
+- 结果：9/14 测试通过；暴露 3 处真实 spec/plan 缺陷并已修订：
+  - B1/B3 Windows 路径语义（测试 POSIX 假路径 vs 平台 path；SPEC R2 与 PLAN 代码矛盾）→ SPEC §10 R2 对策更新为 toComparable + realpath 方案
+  - B2 命名不一致（`sandbox.resolve` vs `resolvePath`）→ SPEC §11.3/§3.3 统一为 `resolvePath`
+  - B6 `match.pathPattern` 声明未启用 + 规则镜像无自动化检查 → SPEC §3.3 已知限制
+- 完整记录见 `SPEC_PROCESS.md` §5。
+
 ## 待办（T17）
 
-冷启动验证（需不同 agent）、REFLECTION.md（本人撰写）、WebUI 部署、CI 最终 pass。
+REFLECTION.md（本人撰写）、CI 最终 pass 确认。

@@ -71,8 +71,9 @@ Steward 用一个**自研 harness 内核**回答这个问题：把 `Agent = LLM 
   - **DENY**（自动拒绝）：越界——路径解析（含 `..`、symlink、绝对路径）后逃逸 workdir、访问受限域、读敏感路径。
   - **ALLOW**（放行）：常规读写 / 测试命令。
 - **输出**：`Verdict{kind, ruleId, reason}`；HITL 时动作进入 `approval-store` 待审批队列并产生 `ApprovalRequest{id, action, context, status, expiresAt}`。
-- **边界**：路径必须先经 `sandbox.resolve` 规范化再判定；规则支持优先级覆盖；HITL 审批超时（默认 5 分钟）自动 REJECTED。
+- **边界**：路径必须先经 `resolvePath` 规范化再判定；规则支持优先级覆盖；HITL 审批超时（默认 5 分钟）自动 REJECTED。
 - **错误处理**：规则文件缺失/损坏 → 使用内置默认规则并告警；规则匹配异常 → 按 HITL 处置（fail-closed）。
+- **已知限制**：`GuardrailRule.match.pathPattern` 已声明但当前 `guardrail()` 仅匹配 `commandPattern`，路径类动作的放行/拒绝由沙箱与敏感路径判定负责（冷启动验证 B6 反馈）；`DEFAULT_RULES` 与 `config/rules.json` 的镜像一致性目前由人工/评审保障，无自动化检查。
 
 ### 3.4 反馈闭环（feedback）
 
@@ -284,7 +285,7 @@ Steward 用一个**自研 harness 内核**回答这个问题：把 `Agent = LLM 
 | # | 风险 / 未决 | 对策 |
 |---|-------------|------|
 | R1 | 真实 DeepSeek key 在演示/CI 中不可用 | mock 模式离线可跑全部机制演示；README 说明 |
-| R2 | Windows 路径规范化与 POSIX 差异（`\` vs `/`、盘符、symlink 权限） | sandbox 统一内部使用 POSIX 相对路径，边界测试覆盖 `C:\` 盘符与 UNC |
+| R2 | Windows 路径规范化与 POSIX 差异（`\` vs `/`、盘符、symlink 权限） | `resolvePath` 内部 `toComparable`：统一分隔符为 `/` + 盘符大小写折叠（保留盘符身份防跨盘逃逸）；realpath 深度祖先回溯拦截 symlink 逃逸；既有 POSIX 假路径测试保持兼容（冷启动验证 B1/B3 反馈后修订） |
 | R3 | Docker 容器内 shell 工具的安全性边界 | 容器内 workdir 固定 `/workspace`，shell 以非 root 用户运行 |
 | R4 | LLM 输出 JSON 契约漂移 | 严格 schema 校验 + 解析失败重试一次 + 明确报错 |
 | R5 | 作业 §4.8 写 GitHub Actions、§五 写 `.gitlab-ci.yml` 的矛盾 | 以交付清单 §五 为准：**NJU Git（njuhub）仓库 + `.gitlab-ci.yml`**（§五 明确要求 NJU Git 提交与 GitLab CI 格式；§4.7/§4.8 的 GitHub 为模板残留） |
@@ -315,7 +316,7 @@ Steward 用一个**自研 harness 内核**回答这个问题：把 `Agent = LLM 
 ### 11.3 各机制的编码实现方式（呼应 A.4）
 
 - **护栏 = `guardrail(action, rules, scope) → Verdict`** 纯函数：规则匹配（正则/路径解析/命令分类）+ 分层判定 + fail-closed。不依赖任何 LLM。
-- **沙箱 = `sandbox.resolve(path, workdir) → {path, escaped}`**：统一 POSIX 规范化、解析 `..`、拒绝 symlink 逃逸与绝对路径越界。
+- **沙箱 = `resolvePath(path, workdir) → {path, escaped}`**：词法规范化（解析 `..`、统一分隔符、盘符大小写折叠）+ `realpath` 深度祖先回溯拦截 symlink 逃逸与绝对路径越界；非存在路径回退词法。
 - **HITL = `hitl.ts` 状态机**：`transition(state, event)` 纯函数，全迁移矩阵单测；`approval-store` 为 WebUI/CLI 提供统一待审批队列。
 - **反馈 = `validator` + `classifier`**：解析测试产物 → 客观 PASS/FAIL/ERROR + 失败分类 → 回灌上下文。
 - **LLM 抽象 = `LLMProvider` 接口 + `MockLLMProvider`**：mock 可脚本化（按对话历史返回预设 JSON 动作），使上述全部机制可在无网络、无真实 key 下确定性测试。

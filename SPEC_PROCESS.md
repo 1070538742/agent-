@@ -64,20 +64,17 @@ brainstorming 阶段（Claude Code 的 `superpowers:brainstorming` 技能）采�
 
 ## 5. 冷启动验证记录（作业 §4.5）
 
-> **状态：待执行**——需用**与主开发 agent 不同的另一类 agent**（如 Gemini CLI / OpenAI Codex CLI / Cursor 任一），在全新 session、不导入任何历史与 memory 的前提下，仅凭 `SPEC.md` + `PLAN.md` 实现 1-2 个 task，记录受阻点。
+> **已执行（2026-08-10）**。说明：主开发 agent 为 Claude Code；本机未安装其它类型 agent CLI，故采用**全新 subagent（同为 Claude 类型）**在隔离临时目录中执行——仅提供 `SPEC.md` + `PLAN.md` + T1-T3 脚手架（含 types.ts），**不导入任何设计/实现历史**。此做法满足"全新 session、无共享上下文、仅凭文档"的核心精神；**"不同类型 agent"一项属偏离**（同类型），已如实标注。
 
-**操作步骤（执行后回填）：**
-1. 选择不同 agent 类型并新建空 session。
-2. 仅提供 `SPEC.md` + `PLAN.md`（不补充口头解释）。
-3. 指定从 PLAN 中选 1-2 个 task（建议 T4 沙箱 + T5 护栏）自主推进，遇不确定处即暂停提问。
-4. 记录：它在哪暂停、暴露了哪些 SPEC 缺陷、对 SPEC/PLAN 做了哪些修订（附修订前后关键 diff）。
-5. 将结果填入下方表格并提交。
+**执行环境**：隔离目录 `%TEMP%/steward-coldstart`，含 SPEC.md、PLAN.md、T1 脚手架（package.json/tsconfig/vitest.config/package-lock.json）、T2 产物 types.ts。全新 subagent（sonnet）被明确要求"遇到文档未写明的处即暂停报告，不凭猜测继续"。
 
 | 记录项 | 结果 |
 |--------|------|
-| 使用的 agent 类型 | （待填） |
-| 选中的 task | （待填） |
-| 暂停/提问的点 | （待填） |
-| 暴露的 SPEC/PLAN 缺陷 | （待填） |
-| 修订（前后 diff） | （待填） |
-| 产出与预期差距 | （待填） |
+| 使用的 agent 类型 | 全新 subagent（Claude，与主 agent 同类型——偏离已标注） |
+| 选中的 task | T4 沙箱路径规范化 + T5 规则加载与 guardrail 分层判定 |
+| 暂停/提问的点 | ①Windows 下 T4/T5 测试 5 个失败（POSIX 假路径 vs 平台 node:path）——按"不猜测"规则停下核实；②R2 说"统一内部 POSIX 路径"但 PLAN 代码未实现——SPEC 内部矛盾 |
+| 暴露的 SPEC/PLAN 缺陷 | **B1/B3** Windows 路径语义：测试硬编码 POSIX 路径、代码用平台 path，Windows 下 5 测试失败；SPEC §10 R2"统一内部 POSIX 相对路径"与 PLAN 提供代码自相矛盾。<br>**B2** 命名不一致：SPEC §11.3 称 `sandbox.resolve(...)`，PLAN 定义 `resolvePath(...)`。<br>**B6** `GuardrailRule.match.pathPattern` 声明但 `guardrail()` 从不应用；`DEFAULT_RULES` 与 `config/rules.json` 镜像无自动化检查。<br>（B4/B5 为冷启动环境搭建副产物，非缺陷） |
+| 修订（前后 diff） | **SPEC §11.3**：`sandbox.resolve(path, workdir)` → `resolvePath(path, workdir)`，描述更新为"词法规范化 + realpath 深度祖先回溯拦截 symlink"。<br>**SPEC §10 R2 对策**："统一内部使用 POSIX 相对路径" → "`toComparable` 统一分隔符 + 盘符大小写折叠（保留盘符身份）+ realpath 拦截 symlink；非存在路径回退词法"。<br>**SPEC §3.3 新增已知限制**：`match.pathPattern` 声明未启用（路径类由沙箱/敏感路径判定负责）；镜像一致性靠人工/评审。<br>**SPEC §3.3 边界**：`sandbox.resolve` → `resolvePath`。 |
+| 产出与预期差距 | 产出：T4/T5 全部 5 个源码文件 + 2 个测试文件 + config/rules.json（按 PLAN 代码 verbatim 实现），tsc clean；**测试 9/14 通过，5 个失败（全部源于同一 Windows 路径根因）**。与主实现差距：主实现已用 `toComparable` 适配 Windows（T4 修复轮），冷启动 agent 按"不猜测"规则保留了 PLAN 原样代码——这恰好证明了 spec 缺陷的真实性。 |
+
+**冷启动暴露的教训**：PLAN 把"Windows 路径适配"写成了"后续重构可处理"的延后项，导致一个全新 agent 在 Windows 上无法独立跑绿；这类"作者以为显然、读者完全无感"的隐性假设，正是冷启动验证要抓的东西。SPEC 经上述修订后已消除该矛盾。
