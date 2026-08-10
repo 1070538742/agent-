@@ -1,0 +1,18 @@
+image: node:20-alpine
+stages: [test, build]
+unit-test:
+  stage: test
+  script:
+    - npm ci
+    - npm test
+  artifacts:
+    when: always
+    reports:
+      junit: junit.xml
+docker-build:
+  stage: build
+  image: docker:27
+  services: [docker:27-dind]
+  script:
+    - docker build -t steward .
+  only: [main]
