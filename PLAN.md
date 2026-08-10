@@ -1605,6 +1605,7 @@ interface Vault { v: 1; salt: string; iv: string; tag: string; data: string; }
 export class SecureStore {
   private unlockedKey: string | undefined;
   private derived: Buffer | undefined; // 解锁后持有派生密钥，供 setKey 用同一主密码重新加密
+  private salt: Buffer | undefined;    // 派生密钥对应的 salt——setKey 必须复用，否则新实例 scrypt(新salt)≠派生密钥
   constructor(private file: string) {}
 
   private derive(masterPassword: string, salt: Buffer): Buffer {
@@ -1623,6 +1624,7 @@ export class SecureStore {
     const iv = randomBytes(12);
     const key = this.derive(masterPassword, salt);
     writeFileSync(this.file, JSON.stringify(this.encrypt(key, iv, salt, keyValue)));
+    this.salt = salt;
     this.derived = key;
     this.unlockedKey = keyValue;
   }
@@ -1635,27 +1637,28 @@ export class SecureStore {
       const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(v.iv, 'base64'));
       decipher.setAuthTag(Buffer.from(v.tag, 'base64'));
       this.unlockedKey = Buffer.concat([decipher.update(Buffer.from(v.data, 'base64')), decipher.final()]).toString('utf8');
+      this.salt = Buffer.from(v.salt, 'base64');
       this.derived = key;
       return true;
     } catch {
       this.unlockedKey = undefined;
       this.derived = undefined;
+      this.salt = undefined;
       return false;
     }
   }
 
   getKey(): string | undefined { return this.unlockedKey; }
 
-  // 更新 key：用解锁时持有的派生密钥重新加密（同一主密码），生成新 salt/iv，不破坏文件可解锁性
+  // 更新 key：复用绑定派生密钥的 salt（同一主密码仍可解锁），仅换 IV；AES-GCM 每次新 IV 无 nonce 复用风险
   setKey(keyValue: string): void {
-    if (!this.derived) throw new Error('未解锁');
-    const salt = randomBytes(16);
+    if (!this.derived || !this.salt) throw new Error('未解锁');
     const iv = randomBytes(12);
-    writeFileSync(this.file, JSON.stringify(this.encrypt(this.derived, iv, salt, keyValue)));
+    writeFileSync(this.file, JSON.stringify(this.encrypt(this.derived, iv, this.salt, keyValue)));
     this.unlockedKey = keyValue;
   }
 
-  clear(): void { if (existsSync(this.file)) writeFileSync(this.file, ''); this.unlockedKey = undefined; this.derived = undefined; }
+  clear(): void { if (existsSync(this.file)) writeFileSync(this.file, ''); this.unlockedKey = undefined; this.derived = undefined; this.salt = undefined; }
 
   status(): { configured: boolean; fingerprint?: string } {
     if (!this.unlockedKey) return { configured: false };
