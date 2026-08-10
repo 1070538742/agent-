@@ -1,0 +1,11 @@
+{
+  "workdir": ".",
+  "maxSteps": 50,
+  "provider": "deepseek",
+  "model": "deepseek-chat",
+  "approvalTimeoutMs": 300000,
+  "outputMaxBytes": 8192,
+  "shellTimeoutMs": 30000,
+  "contextBudgetBytes": 65536,
+  "rulesPath": "config/rules.json"
+}
