@@ -73,6 +73,10 @@ docker run -p 3000:3000 -e DEEPSEEK_API_KEY=<你的key> steward
 - **key 在目标机的安全配置**：容器场景经环境变量注入。**明文风险说明**：环境变量对容器内进程可见、`docker inspect` 可查看、写入 `docker run` 历史——**仅用于一次性注入的演示/CI 场景**；生产环境建议使用 secret 注入（如 Docker Secrets / 云平台 secret manager）。宿主机原生运行则走主密码加密文件（`steward init`），不推荐用环境变量存长期 key。
 - **已知限制**：容器内 agent 的 workdir 默认 `/workspace`；运行真实 LLM 需要有效的 DeepSeek key；离线 mock 模式无需 key（用于演示与测试）。Docker 运行时以非 root 用户（`steward`）运行。
 
+### 公网部署（交付 §五 #9）
+
+把 WebUI 控制台部署到公网供访问（Render / Railway，免费额度），逐步指导见 **[DEPLOY.md](DEPLOY.md)**。
+
 ## 目录结构
 
 ```

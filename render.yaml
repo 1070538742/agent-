@@ -1,0 +1,19 @@
+# Render Blueprint — 一键部署 Steward WebUI 控制台（HITL 审批）
+# 用法：在 Render 新建 Blueprint，粘贴本仓库地址即可（详见 DEPLOY.md）
+services:
+  - type: web
+    name: steward-webui
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: node dist/server/entry.js
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # 可选：让 WebUI 用真实 DeepSeek 大模型跑任务。
+      # sync:false 表示不在仓库里提交值，部署后在 Dashboard → Environment 里手动填入。
+      # 不填则 WebUI 用内置脚本化演示驱动（mock LLM），无需 key 即可演示完整机制。
+      - key: DEEPSEEK_API_KEY
+        sync: false
