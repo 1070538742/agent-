@@ -1,0 +1,24 @@
+# --- 凭据安全（绝不入库）---
+.env
+.env.*
+*.enc
+!*.example
+credentials.enc
+.harness/
+
+# --- Node ---
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# --- 日志与临时 ---
+*.log
+npm-debug.log*
+.tmp/
+.DS_Store
+
+# --- 编辑器/IDE ---
+.vscode/
+.idea/
