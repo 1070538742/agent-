@@ -4,7 +4,7 @@
   "type": "module",
   "engines": { "node": ">=20" },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node -e \"require('node:fs').cpSync('src/server/static', 'dist/server/static', { recursive: true })\"",
     "test": "vitest run",
     "demo": "vitest run test/demo.test.ts",
     "start": "node dist/cli/index.js",

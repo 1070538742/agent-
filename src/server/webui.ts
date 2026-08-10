@@ -64,8 +64,11 @@ export class StewardServer {
         const resolved = resolve(staticDir, `.${decoded}`);
         if (!resolved.startsWith(staticDir + sep)) { this.json(res, 403, { error: 'forbidden' }); return; }
         const mime = MIME[extname(decoded)] ?? 'text/plain';
+        // 先读后写：避免文件缺失时 writeHead(200) 已发送再抛 500 → ERR_HTTP_HEADERS_SENT 崩进程
+        let body: Buffer;
+        try { body = readFileSync(resolved); } catch { this.json(res, 404, { error: 'not found' }); return; }
         res.writeHead(200, { 'content-type': mime });
-        res.end(readFileSync(resolved));
+        res.end(body);
         return;
       }
       this.json(res, 404, { error: 'not found' });
