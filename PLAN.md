@@ -1318,6 +1318,8 @@ import { join } from 'node:path';
 import { step, resolveApproval, type LoopDeps } from '../../src/core/agent-loop.js';
 import { ToolRegistry } from '../../src/core/tools/registry.js';
 import { createFileTools } from '../../src/core/tools/files.js';
+import { createShellTool } from '../../src/core/tools/shell.js';
+import { createTestsTool } from '../../src/core/tools/tests.js';
 import { guardrail } from '../../src/core/governance/guardrail.js';
 import { loadRules } from '../../src/core/governance/rules.js';
 import { ApprovalStore } from '../../src/core/governance/approval-store.js';
@@ -1329,9 +1331,10 @@ function makeState(task: string, over: Partial<AgentState> = {}): AgentState {
   return { task, messages: [{ role: 'user', content: task }], turn: 0, config: DEFAULT_CONFIG, halted: false, history: [], ...over };
 }
 
+// 调用方负责构造完整 registry（全部 5 个工具）；loop 不得自行注入工具
 function makeDeps(dir: string): LoopDeps {
   const reg = new ToolRegistry();
-  createFileTools(dir).forEach((t) => reg.register(t));
+  [...createFileTools(dir), createShellTool(dir), createTestsTool(dir)].forEach((t) => reg.register(t));
   return { llm: new MockLLMProvider([]), registry: reg, rules: loadRules(), approvals: new ApprovalStore(), workdir: dir };
 }
 
@@ -1411,6 +1414,9 @@ export interface LoopDeps {
   approvals: ApprovalStore;
   workdir: string;
 }
+// 纪律：registry 由调用方完整构造（含 exec_shell/run_tests）。loop 不得
+// 隐式知道特定工具类型、不得向 deps.registry 注入工具——否则破坏依赖注入纯度、
+// 掩盖调用方配置错误。若某工具未注册，registry.execute 返回 ok:false 即失败信号。
 
 function doneSignal(text: string): boolean {
   return /"done"\s*:\s*true/.test(text);
