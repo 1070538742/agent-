@@ -3,7 +3,7 @@ stages: [test, build]
 unit-test:
   stage: test
   script:
-    - npm ci
+    - npm ci --include=dev
     - npm test -- --reporter=junit --outputFile=junit.xml
   artifacts:
     when: always

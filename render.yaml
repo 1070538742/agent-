@@ -5,7 +5,8 @@ services:
     name: steward-webui
     runtime: node
     plan: free
-    buildCommand: npm ci && npm run build
+    # --include=dev：NODE_ENV=production 下 npm ci 默认跳过 devDependencies（typescript/vitest/@types/node 全在 dev），会导致构建失败
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: node dist/server/entry.js
     healthCheckPath: /
     autoDeploy: true
