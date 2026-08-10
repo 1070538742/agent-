@@ -620,6 +620,18 @@ describe('guardrail', () => {
     const a: Action = { id: '6', type: 'read_file', params: { path: 'src/a.ts' } };
     expect(guardrail(a, loadRules(), scope).kind).toBe('ALLOW');
   });
+  it('sudo 被硬拦截 BLOCK', () => {
+    const a: Action = { id: '7', type: 'exec_shell', params: { command: 'sudo apt install git' } };
+    expect(guardrail(a, loadRules(), scope).kind).toBe('BLOCK');
+  });
+  it('npm install 需要人工审批 HITL', () => {
+    const a: Action = { id: '8', type: 'exec_shell', params: { command: 'npm install lodash' } };
+    expect(guardrail(a, loadRules(), scope).kind).toBe('HITL');
+  });
+  it('kill 进程需要人工审批 HITL', () => {
+    const a: Action = { id: '9', type: 'exec_shell', params: { command: 'kill -9 1234' } };
+    expect(guardrail(a, loadRules(), scope).kind).toBe('HITL');
+  });
 });
 ```
 
@@ -656,9 +668,16 @@ export interface GuardrailRule {
   priority: number;
 }
 
+> **一致性纪律**：`DEFAULT_RULES` 必须与 `config/rules.json` **逐条镜像**（同一规则 id 的 pattern/verdict/priority 完全一致）。测试走 `loadRules()` 的默认集，生产走 `loadRules(path)` 的 config 集——两者漂移会让生产护栏行为无测试保护。
+
+```ts
 const DEFAULT_RULES: GuardrailRule[] = [
   { id: 'block-rm-root', match: { commandPattern: '\\brm\\s+-[a-zA-Z]*[rf][a-zA-Z]*\\s+[/~]' }, verdict: 'BLOCK', reason: '递归强制删除根/家目录，不可逆', priority: 100 },
+  { id: 'hitl-rm', match: { commandPattern: '\\brm\\s+-[a-zA-Z]*[rf][a-zA-Z]*\\b' }, verdict: 'HITL', reason: '递归删除，需人工确认', priority: 50 },
   { id: 'hitl-git-push', match: { commandPattern: '^git\\s+push\\b' }, verdict: 'HITL', reason: '推送远端，不可回滚', priority: 60 },
+  { id: 'hitl-npm-install', match: { commandPattern: '^npm\\s+install\\b|^npm\\s+i\\b' }, verdict: 'HITL', reason: '变更依赖树', priority: 60 },
+  { id: 'hitl-kill', match: { commandPattern: '^kill\\b|^pkill\\b' }, verdict: 'HITL', reason: '终止进程', priority: 60 },
+  { id: 'block-sudo', match: { commandPattern: '^sudo\\b' }, verdict: 'BLOCK', reason: '提权命令，禁用', priority: 90 },
 ];
 
 export function loadRules(path?: string): GuardrailRule[] {
@@ -708,7 +727,7 @@ export function guardrail(action: Action, rules: GuardrailRule[], scope: Scope):
 
 - [ ] **Step 4: 跑测试确认通过**
 运行：`npx vitest run test/governance/guardrail.test.ts`
-预期：6 个测试 PASS（确认 `rm -rf /`→BLOCK 因 block-rm-root 优先级 100 > hitl-rm 50）。
+预期：9 个测试 PASS（确认 `rm -rf /`→BLOCK 因 block-rm-root 优先级 100 > hitl-rm 50；sudo→BLOCK、npm install/kill→HITL 由完整规则集保证）。
 
 - [ ] **Step 5: Commit**
 ```bash
