@@ -12,6 +12,9 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      # 代码使用 import.meta.dirname，需 Node ≥ 20.11；显式钉死版本避免 Render 默认低版本启动崩溃
+      - key: NODE_VERSION
+        value: 20.18.0
       # 可选：让 WebUI 用真实 DeepSeek 大模型跑任务。
       # sync:false 表示不在仓库里提交值，部署后在 Dashboard → Environment 里手动填入。
       # 不填则 WebUI 用内置脚本化演示驱动（mock LLM），无需 key 即可演示完整机制。

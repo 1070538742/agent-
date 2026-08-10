@@ -2,7 +2,7 @@
   "name": "steward",
   "version": "0.1.0",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": { "node": ">=20.11.0" },
   "scripts": {
     "build": "tsc && node -e \"require('node:fs').cpSync('src/server/static', 'dist/server/static', { recursive: true })\"",
     "test": "vitest run",
