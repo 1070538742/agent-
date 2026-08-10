@@ -19,6 +19,7 @@ npm-debug.log*
 .tmp/
 .DS_Store
 
-# --- 编辑器/IDE ---
+# --- 编辑器/IDE/工具 ---
 .vscode/
 .idea/
+.claude/
