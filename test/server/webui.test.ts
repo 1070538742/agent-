@@ -33,4 +33,9 @@ describe('WebUI server', () => {
     expect(res.status).toBe(200);
     expect(Array.isArray(await res.json())).toBe(true);
   });
+
+  it('静态服务防目录穿越：编码路径被拒绝而非读文件', async () => {
+    const res = await fetch(`${server.url}/..%2f..%2fetc%2fpasswd.css`);
+    expect(res.status).toBe(403);
+  });
 });
