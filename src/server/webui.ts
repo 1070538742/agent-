@@ -2,9 +2,16 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { readFileSync } from 'node:fs';
 import { join, extname, resolve, sep } from 'node:path';
 import type { ApprovalStore } from '../core/governance/approval-store.js';
-import type { HarnessConfig } from '../core/types.js';
+import type { HarnessConfig, AgentState } from '../core/types.js';
 
-export interface ServerDeps { approvals: ApprovalStore; config: HarnessConfig; }
+export interface ServerDeps {
+  approvals: ApprovalStore;
+  config: HarnessConfig;
+  /** 后台启动一次任务运行并返回 runId */
+  runner(task: string): string;
+  /** 取回某次运行的 AgentState 快照（UI 日志面板用） */
+  getRunState(runId: string): AgentState | undefined;
+}
 export interface RunningServer { url: string; close(): Promise<void>; }
 
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
@@ -30,12 +37,26 @@ export class StewardServer {
       if (method === 'GET' && url === '/api/approvals') { this.json(res, 200, this.deps.approvals.list()); return; }
       if (method === 'POST' && url.startsWith('/api/approvals/')) {
         const id = url.split('/').pop()!;
-        const body = JSON.parse(await readBody(req));
-        const updated = this.deps.approvals.apply(id, body.decision);
+        const body = JSON.parse(await readBody(req)) as { decision?: unknown } | null;
+        const decision = body?.decision;
+        // WebUI 只暴露 approve/reject；其余（bogus / revoke / 非字符串）一律 400，避免污染审批状态。
+        if (decision !== 'approve' && decision !== 'reject') { this.json(res, 400, { error: 'invalid decision' }); return; }
+        const updated = this.deps.approvals.apply(id, decision);
         this.json(res, updated ? 200 : 409, updated ?? { error: 'approval not found or not pending' });
         return;
       }
-      if (method === 'POST' && url === '/api/tasks') { this.json(res, 200, { ok: true, task: 'accepted' }); return; }
+      if (method === 'POST' && url === '/api/tasks') {
+        const body = JSON.parse(await readBody(req)) as { task?: unknown } | null;
+        const runId = this.deps.runner(String(body?.task ?? ''));
+        this.json(res, 200, { ok: true, runId });
+        return;
+      }
+      if (method === 'GET' && url.startsWith('/api/tasks/')) {
+        const runId = url.split('/').pop()!;
+        const state = this.deps.getRunState(runId);
+        this.json(res, state ? 200 : 404, state ?? { error: 'run not found' });
+        return;
+      }
       if (method === 'GET' && (url === '/' || url.endsWith('.html') || url.endsWith('.js') || url.endsWith('.css'))) {
         const file = url === '/' ? '/index.html' : url;
         const decoded = decodeURIComponent(file);

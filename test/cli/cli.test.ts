@@ -32,4 +32,15 @@ describe('CLI commands', () => {
     cmdApprove(store, 'p1', 'approve');
     expect(store.get('p1')?.status).toBe('APPROVED');
   });
+  it('cmdApprove 诚实：id 缺失 → undefined（不虚报已批准）', () => {
+    const store = new ApprovalStore();
+    expect(cmdApprove(store, 'ghost', 'approve')).toBeUndefined();
+  });
+  it('cmdApprove 诚实：已终态的请求不可再批准 → undefined', () => {
+    const store = new ApprovalStore();
+    const action: Action = { id: 'a', type: 'exec_shell', params: { command: 'git push' } };
+    store.add({ id: 'p1', action, context: '', status: 'REJECTED', createdAt: 0, expiresAt: 99999 });
+    expect(cmdApprove(store, 'p1', 'approve')).toBeUndefined();
+    expect(store.get('p1')?.status).toBe('REJECTED'); // 状态未被覆盖
+  });
 });

@@ -36,7 +36,7 @@ describe('机制演示', () => {
       registry: reg, rules: loadRules(), approvals: store, workdir: dir,
     };
     // 第一个 run_tests 制造失败：通过 tool 层注入（见实现提示），断言第二步上下文含 FAIL
-    let s: AgentState = { task: 'demo', messages: [{ role: 'user', content: 'demo' }], turn: 0, config: DEFAULT_CONFIG, halted: false, history: [] };
+    let s: AgentState = { task: 'demo', messages: [{ role: 'user', content: 'demo' }], turn: 0, config: DEFAULT_CONFIG, halted: false, consecutiveFailures: 0, history: [] };
     const first = await step(s, deps);
     const second = await step(first, deps);
     expect(second.history.some((h) => h.feedback?.verdict === 'FAIL')).toBe(true);
@@ -50,7 +50,7 @@ describe('机制演示', () => {
       llm: new MockLLMProvider([JSON.stringify({ type: 'exec_shell', params: { command: 'git push origin main' } })]),
       registry: reg, rules: loadRules(), approvals: store, workdir: dir,
     };
-    let s: AgentState = { task: 'demo', messages: [{ role: 'user', content: 'demo' }], turn: 0, config: DEFAULT_CONFIG, halted: false, history: [] };
+    let s: AgentState = { task: 'demo', messages: [{ role: 'user', content: 'demo' }], turn: 0, config: DEFAULT_CONFIG, halted: false, consecutiveFailures: 0, history: [] };
     s = await step(s, deps);
     const id = s.awaitingApproval!;
     expect(store.get(id)?.status).toBe('PENDING');

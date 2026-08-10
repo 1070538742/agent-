@@ -32,7 +32,7 @@ function fullRegistry(workdir: string): ToolRegistry {
 }
 
 function makeState(task: string): AgentState {
-  return { task, messages: [{ role: 'user', content: task }], turn: 0, config: DEFAULT_CONFIG, halted: false, history: [] };
+  return { task, messages: [{ role: 'user', content: task }], turn: 0, config: DEFAULT_CONFIG, halted: false, consecutiveFailures: 0, history: [] };
 }
 
 export async function demo(): Promise<void> {

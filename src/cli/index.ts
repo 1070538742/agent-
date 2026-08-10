@@ -50,20 +50,25 @@ export async function main(argv: string[]): Promise<number> {
       approvals,
       workdir: cfg.workdir,
     };
-    const state: AgentState = { task: arg, messages: [{ role: 'user', content: arg }], turn: 0, config: cfg, halted: false, history: [] };
+    const state: AgentState = { task: arg, messages: [{ role: 'user', content: arg }], turn: 0, config: cfg, halted: false, consecutiveFailures: 0, history: [] };
     const final = await runTask(state, deps);
     console.log(final.halted ? `完成（${final.haltReason}）` : '异常终止');
     return final.halted ? 0 : 1;
   }
 
   if (cmd === 'approve' && arg) {
-    // HITL 审批主入口是 WebUI（审批队列在服务端）；CLI 提供同名命令供本地自动化/脚本调用。
-    // 生产做法：CLI approve 指向共享审批存储（如持久化 JSON），此处骨架保持与 cmdApprove 纯函数一致。
-    cmdApprove(new ApprovalStore(), arg, 'approve');
+    // HITL 审批主入口是 WebUI（审批队列在服务端进程内）；CLI approve 仅作用于本进程已加载的审批队列，
+    // 与 `steward run` 之间不跨进程共享（文档见帮助文本）。
+    const updated = cmdApprove(new ApprovalStore(), arg, 'approve');
+    if (!updated) {
+      console.error(`未找到待审批项 ${arg}（缺失或已终态）。HITL 审批请使用 WebUI 控制台；CLI approve 仅作用于本进程内已加载的审批队列。`);
+      return 1;
+    }
     console.log(`已批准 ${arg}`);
     return 0;
   }
 
   console.log('用法: steward init | status | run "<任务>" | approve <id>');
+  console.log('提示: HITL 审批请在 WebUI 控制台进行（approval 队列在服务端）；CLI approve 仅作用于本进程内已加载的审批队列。');
   return 1;
 }
