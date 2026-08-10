@@ -257,7 +257,7 @@ Steward 用一个**自研 harness 内核**回答这个问题：把 `Agent = LLM 
 | WebUI | 原生 Node http + HTML/JS + SSE | 功能性治理控制台，无框架依赖、Docker 最干净；**豁免 Open Design**：本界面是面向开发者的功能性控制台（审批卡片/日志/测试面板），非面向终端用户的营销/内容型界面，引入设计系统收益低于成本（理由记录于 SPEC_PROCESS） |
 | 分发 | Docker 镜像 | 单命令启动、跨平台一致、贴合"新机器从零运行"验收 |
 | 测试 | Vitest + mock LLM | 确定性单测，不依赖网络与真实 key |
-| CI | GitLab CI（`.gitlab-ci.yml`，`unit-test` job） | 以交付清单 §五 为准（待助教最终确认） |
+| CI | GitLab CI（`.gitlab-ci.yml`，`unit-test` job） | 以交付清单 §五 为准：njuhub（NJU GitLab） |
 
 ---
 
@@ -287,7 +287,7 @@ Steward 用一个**自研 harness 内核**回答这个问题：把 `Agent = LLM 
 | R2 | Windows 路径规范化与 POSIX 差异（`\` vs `/`、盘符、symlink 权限） | sandbox 统一内部使用 POSIX 相对路径，边界测试覆盖 `C:\` 盘符与 UNC |
 | R3 | Docker 容器内 shell 工具的安全性边界 | 容器内 workdir 固定 `/workspace`，shell 以非 root 用户运行 |
 | R4 | LLM 输出 JSON 契约漂移 | 严格 schema 校验 + 解析失败重试一次 + 明确报错 |
-| R5 | 作业 §4.8 写 GitHub Actions、§五 写 `.gitlab-ci.yml` 的矛盾 | 以交付清单 §五 为准（NJU GitLab + `.gitlab-ci.yml`），**待助教最终确认**（PLAN Task 0） |
+| R5 | 作业 §4.8 写 GitHub Actions、§五 写 `.gitlab-ci.yml` 的矛盾 | 以交付清单 §五 为准：**NJU Git（njuhub）仓库 + `.gitlab-ci.yml`**（§五 明确要求 NJU Git 提交与 GitLab CI 格式；§4.7/§4.8 的 GitHub 为模板残留） |
 | R6 | WebUI 部署到公网的免费额度平台可能需长期开机 | 优先选择有免费额度的 PaaS（如 Render/Railway/Fly.io），README 说明 |
 | R7 | HITL 在无人值守场景的卡死 | 审批超时自动 REJECTED，不阻塞后续动作 |
 
