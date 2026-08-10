@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { step, resolveApproval, type LoopDeps } from '../../src/core/agent-loop.js';
 import { ToolRegistry } from '../../src/core/tools/registry.js';
 import { createFileTools } from '../../src/core/tools/files.js';
+import { createShellTool } from '../../src/core/tools/shell.js';
+import { createTestsTool } from '../../src/core/tools/tests.js';
 import { guardrail } from '../../src/core/governance/guardrail.js';
 import { loadRules } from '../../src/core/governance/rules.js';
 import { ApprovalStore } from '../../src/core/governance/approval-store.js';
@@ -18,7 +20,7 @@ function makeState(task: string, over: Partial<AgentState> = {}): AgentState {
 
 function makeDeps(dir: string): LoopDeps {
   const reg = new ToolRegistry();
-  createFileTools(dir).forEach((t) => reg.register(t));
+  [...createFileTools(dir), createShellTool(dir), createTestsTool(dir)].forEach((t) => reg.register(t));
   return { llm: new MockLLMProvider([]), registry: reg, rules: loadRules(), approvals: new ApprovalStore(), workdir: dir };
 }
 

@@ -7,8 +7,6 @@ import type { GuardrailRule } from './governance/rules.js';
 import type { ApprovalStore } from './governance/approval-store.js';
 import { validate } from './feedback/validator.js';
 import { buildContext } from './memory/session-store.js';
-import { createShellTool } from './tools/shell.js';
-import { createTestsTool } from './tools/tests.js';
 
 export interface LoopDeps {
   llm: LLMProvider;
@@ -20,13 +18,6 @@ export interface LoopDeps {
 
 function doneSignal(text: string): boolean {
   return /"done"\s*:\s*true/.test(text);
-}
-
-// 护栏放行后执行前，若注册表缺少该动作的标准工具，则按 workdir 懒注册
-function ensureTool(deps: LoopDeps, type: string): void {
-  if (deps.registry.has(type)) return;
-  if (type === 'exec_shell') deps.registry.register(createShellTool(deps.workdir));
-  else if (type === 'run_tests') deps.registry.register(createTestsTool(deps.workdir));
 }
 
 function sysPrompt(workdir: string): string {
@@ -60,7 +51,6 @@ export async function step(state: AgentState, deps: LoopDeps): Promise<AgentStat
     return { ...state, messages: [...state.messages, { role: 'tool', content: `[${verdict.kind}] ${verdict.reason}` }], turn: state.turn + 1, history: [...state.history, { turn: state.turn, action, verdict }] };
   }
 
-  ensureTool(deps, action.type);
   const result = deps.registry.execute(action);
   const feedback: Feedback = validate(result);
   const feedbackMsg: ChatMessage = { role: 'tool', content: `动作 ${action.type} → ${feedback.verdict} (${feedback.classification}) ${feedback.evidence}` };
@@ -77,7 +67,6 @@ export async function resolveApproval(state: AgentState, deps: LoopDeps, request
   if (!req || req.status !== 'APPROVED') {
     return { ...state, awaitingApproval: undefined, messages: [...state.messages, { role: 'tool', content: `[审批拒绝] 动作未获批准: ${req?.action.type ?? requestId}` }], turn: state.turn + 1 };
   }
-  ensureTool(deps, req.action.type);
   const result = deps.registry.execute(req.action);
   const feedback = validate(result);
   return {
