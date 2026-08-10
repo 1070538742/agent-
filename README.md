@@ -75,6 +75,8 @@ docker run -p 3000:3000 -e DEEPSEEK_API_KEY=<你的key> steward
 
 ### 公网部署（交付 §五 #9）
 
+**线上部署地址：https://steward-webui-7gi2.onrender.com/**
+
 把 WebUI 控制台部署到公网供访问（Render / Railway，免费额度），逐步指导见 **[DEPLOY.md](DEPLOY.md)**。
 
 ## 目录结构

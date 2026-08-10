@@ -61,6 +61,16 @@
 ## 推送记录
 
 - 2026-08-10：main + 全部 feat 分支推送到 njuhub（`https://git.nju.edu.cn/251250205djl/agent`），main 与本地 `d1468b6` 一致；GitLab 已给出各分支创建 MR 的链接。
+- 2026-08-10：镜像推送到 GitHub（`https://github.com/1070538742/agent-`，注意仓库名带尾部连字符）。
+
+## 部署记录
+
+- **WebUI 部署成功：https://steward-webui-7gi2.onrender.com/**（Render 免费额度，含 HITL 审批卡片演示闭环）。
+- 部署踩坑记录（供 REFLECTION 引用）：
+  1. Node 版本需 ≥ 20.11（`import.meta.dirname`）→ render.yaml 钉 `NODE_VERSION: 20.18.0` + `.node-version` + engines。
+  2. `NODE_ENV=production` 下 `npm ci` 默认跳过 devDependencies（typescript/vitest/@types/node 全在 dev）→ 构建命令加 `--include=dev`（Dockerfile / .gitlab-ci.yml 同步加固）。
+  3. lockfile 的 npmmirror URL 在 Render 海外基础设施不可达 → 改为官方 npmjs.org + `.npmrc`。
+  4. 国内网络访问 onrender.com 的 https 可能被 TLS 干扰（HTTP 可达、https 偶发失败）——判分环境若在国内需留意。
 
 ## 待办（T17）
 
