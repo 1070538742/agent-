@@ -2270,3 +2270,37 @@ git commit -m "test(demo): 机制演示——护栏拦截/反馈闭环/HITL 审�
 git add SPEC_PROCESS.md REFLECTION.md README.md PLAN.md AGENT_LOG.md
 git commit -m "docs: 过程文档与反思报告，交付自查通过"
 ```
+
+---
+
+## 执行状态（2026-08-10 更新）
+
+> 每个 task 的验收：实现 commit（+ 修复 commit），全量 `npm test` 递增绿，任务评审通过后 merge 回 main。
+
+| Task | 实现 commit | 修复 commit | 评审 | 合并 |
+|------|------------|------------|------|------|
+| T1 脚手架 | 287caa8 | — | ✅ | main 基础 |
+| T2 契约 | e24ec44 | — | ✅ | main 基础 |
+| T3 工具分发 | 2cd8375 | — | ✅ | 813dae8 |
+| T4 沙箱 | ba11152 | 470b024（跨盘逃逸） | ✅ | e24a10e |
+| T5 护栏 | 0d60104 | 57f5326（规则集镜像） | ✅ | f90735c |
+| T6 HITL | 15fec62 | — | ✅ | b00917e |
+| T7 反馈 | 6ea7e13 | —（classifier 兜底修正） | ✅ | 11c1c88 |
+| T8 LLM | 7147a6c | —（id 合成适配） | ✅ | c293147 |
+| T9 记忆 | 8e01c4f | 6a68fa7（最近优先） | ✅ | 42b74d4 |
+| T10 配置 | ea02222 | — | ✅ | e98d43d |
+| T11 主循环 | fd578ca | 1e04c30（移除 ensureTool） | ✅ | 2627d85 |
+| T12 凭据 | b0d8c45 | 80b1582（salt 复用 + 隐藏输入） | ✅ | feb6546 |
+| T13 CLI | 30610a1 | — | ✅ | 4a17eeb |
+| T14 WebUI | 24d4920 | 7b00a6a（防目录穿越） | ✅ | 71ac511 |
+| T15 分发/CI | 74d6ac9 | 32e1070（junit.xml） | ✅ | fc2779d |
+| T16 机制演示 | b8818b5 | — | ✅ | 36de7dd |
+| **最终全分支评审修复** | c2c8214 | — | ✅（4 项 Important 全解决） | a2968aa |
+
+**最终全分支评审（opus, 36de7dd 前）**：APPROVED WITH FINDINGS，4 项 Important 已由修复波 c2c8214 解决并复评通过：
+1. HITL 死锁 → runTask 仅 PENDING 等待 + transition 未知事件原样返回 + webui decision 校验 400
+2. symlink 逃逸 → resolvePath realpath 深度祖先回溯 + isSensitivePath 收紧 .env*/.git
+3. HITL 端到端 → WebUI 驱动 runTask（runner/getRunState）+ CLI approve 诚实化
+4. LLM fail-soft → step 包 try/catch + consecutiveFailures(N=3 停机)
+
+**T17 待办**：冷启动验证（需不同 agent）、SPEC_PROCESS.md、REFLECTION.md（本人撰写）、README 完善、WebUI 部署、推送 njuhub、CI 最终 pass。
