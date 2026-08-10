@@ -2119,7 +2119,7 @@ unit-test:
   stage: test
   script:
     - npm ci
-    - npm test
+    - npm test -- --reporter=junit
   artifacts:
     when: always
     reports:
